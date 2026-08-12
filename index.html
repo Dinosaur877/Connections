@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Connections">
+<meta name="theme-color" content="#111827">
+<title>My Connections</title>
+<style>
+  :root{
+    --navy:#111827; --navy2:#1F2937;
+    --accent:#4F46E5; --accent2:#7C3AED; --accent-light:#EEF2FF;
+    --bg:#F5F6FA; --card:#FFFFFF; --danger:#DC2626; --muted:#6B7280; --border:#E5E7EB;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{
+    margin:0; font-family:-apple-system, "SF Pro Text", Arial, Helvetica, sans-serif;
+    background:var(--bg); color:#111827;
+  }
+  header{
+    position:sticky; top:0; z-index:20; color:#fff;
+    background:linear-gradient(135deg, var(--navy) 0%, var(--navy2) 55%, var(--accent) 140%);
+    padding:calc(14px + env(safe-area-inset-top)) 18px 14px 18px;
+    box-shadow:0 2px 10px rgba(0,0,0,.15);
+  }
+  header h1{ margin:0; font-size:19px; letter-spacing:.2px; }
+  header .sub{ font-size:12px; color:rgba(255,255,255,.65); margin-top:2px; }
+
+  #tabs{
+    display:flex; gap:6px; padding:12px 16px 0;
+    background:var(--bg); position:sticky; top:var(--headerH,0); z-index:19;
+  }
+  .tab{
+    flex:1; text-align:center; padding:9px 0; border-radius:10px; font-size:13px;
+    font-weight:700; color:var(--muted); background:#fff; border:1px solid var(--border);
+    cursor:pointer;
+  }
+  .tab.active{
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:#fff; border-color:transparent;
+    box-shadow:0 3px 8px rgba(79,70,229,.35);
+  }
+
+  #view-list{ padding-bottom:100px; }
+  #view-map{ padding-bottom:100px; }
+
+  #searchWrap{ padding:14px 16px 0; }
+  #search{
+    width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--border);
+    font-size:14px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.03);
+  }
+
+  #groups{ padding:12px 16px 0; }
+  .group{ margin-bottom:18px; }
+  .group-header{
+    display:flex; align-items:center; gap:8px;
+    padding:10px 12px; border-radius:10px; cursor:pointer;
+    font-weight:700; font-size:13px; color:#fff;
+  }
+  .group-header .count{
+    background:rgba(255,255,255,.28); font-size:11px; font-weight:700;
+    border-radius:999px; padding:2px 9px; margin-left:auto;
+  }
+  .group-body{ margin-top:8px; }
+  .group-body.collapsed{ display:none; }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:12px 14px; margin-bottom:9px; box-shadow:0 1px 3px rgba(17,24,39,.05);
+    display:flex; gap:12px; align-items:flex-start;
+  }
+  .avatar{
+    width:38px; height:38px; border-radius:50%; flex:none;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:700; font-size:14px;
+  }
+  .card .body{ flex:1; min-width:0; }
+  .card .top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .card .name{ font-weight:700; font-size:15px; }
+  .card .company{ font-size:12.5px; color:var(--muted); margin-top:1px; }
+  .card .opp{ font-size:13px; margin-top:6px; color:#374151; line-height:1.4; }
+  .card .meta{ font-size:11px; color:#9CA3AF; margin-top:6px; }
+  .card .actions{ display:flex; gap:8px; flex:none; }
+  .card .actions button{
+    border:none; background:#F3F4F6; width:28px; height:28px; border-radius:8px;
+    font-size:13px; cursor:pointer; color:var(--muted);
+  }
+  .card .actions button.del{ color:var(--danger); background:#FEF2F2; }
+
+  .empty{ text-align:center; color:var(--muted); font-size:13px; padding:50px 20px; }
+
+  /* --- Mindmap --- */
+  #mapToolbar{ display:flex; gap:8px; padding:12px 16px 0; }
+  #mapToolbar button{
+    background:#fff; border:1px solid var(--border); border-radius:10px;
+    padding:8px 12px; font-size:12.5px; font-weight:700; color:var(--navy2); cursor:pointer;
+  }
+  #map-wrap{
+    overflow:auto; margin:12px 16px 0; border-radius:16px; background:#fff;
+    border:1px solid var(--border); height:65vh; position:relative;
+  }
+  #map-canvas{ position:relative; width:1600px; height:1600px; }
+  svg#lines{ position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+  .mnode{
+    position:absolute; transform:translate(-50%,-50%);
+    text-align:center; cursor:grab; user-select:none;
+  }
+  .mnode .circle{
+    width:64px; height:64px; border-radius:50%; margin:0 auto;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:700; font-size:11px; padding:4px; text-align:center;
+    box-shadow:0 3px 8px rgba(0,0,0,.18); border:3px solid #fff;
+  }
+  .mnode.center .circle{
+    width:78px; height:78px; background:linear-gradient(135deg, var(--navy), var(--accent2));
+    font-size:14px;
+  }
+  .mnode.industry .circle{ font-size:11px; }
+  .mnode.person .circle{ width:52px; height:52px; font-size:10px; }
+  .mnode .label{
+    margin-top:4px; font-size:10.5px; font-weight:600; color:#374151;
+    max-width:90px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .map-hint{
+    font-size:11px; color:var(--muted); padding:8px 16px 0;
+  }
+
+  #fab{
+    position:fixed; right:18px; bottom:calc(18px + env(safe-area-inset-bottom));
+    width:58px; height:58px; border-radius:50%; color:#fff;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    border:none; font-size:28px; box-shadow:0 6px 16px rgba(79,70,229,.45); cursor:pointer;
+    z-index:30;
+  }
+
+  #sheet-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; z-index:40; backdrop-filter:blur(2px); }
+  #sheet-overlay.show{ display:block; }
+  #sheet{
+    position:fixed; left:0; right:0; bottom:0; background:#fff; border-radius:20px 20px 0 0;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom)) 20px; z-index:50;
+    transform:translateY(100%); transition:transform .22s ease; max-height:85vh; overflow-y:auto;
+    box-shadow:0 -8px 30px rgba(0,0,0,.2);
+  }
+  #sheet.show{ transform:translateY(0); }
+  #sheet h2{ margin:0 0 14px; font-size:18px; }
+  #sheet label{ font-size:11.5px; font-weight:700; color:var(--muted); display:block; margin:12px 0 4px; text-transform:uppercase; letter-spacing:.3px; }
+  #sheet input, #sheet textarea{
+    width:100%; padding:11px 13px; border-radius:11px; border:1px solid var(--border);
+    font-size:15px; font-family:inherit; background:#FAFAFB;
+  }
+  #sheet input:focus, #sheet textarea:focus{ outline:none; border-color:var(--accent); background:#fff; }
+  #sheet textarea{ min-height:70px; resize:vertical; }
+  #sheet .row2{ display:flex; gap:10px; }
+  #sheet .row2 > div{ flex:1; }
+  #sheet .btns{ display:flex; gap:10px; margin-top:20px; }
+  #sheet .btns button{
+    flex:1; padding:14px; border-radius:12px; border:none; font-size:15px; font-weight:700; cursor:pointer;
+  }
+  #saveBtn{ background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; }
+  #cancelBtn{ background:#F3F4F6; color:#374151; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>My Connections</h1>
+  <div class="sub">List &amp; mindmap of everyone you've met, grouped by industry</div>
+</header>
+
+<div id="tabs">
+  <div class="tab active" data-tab="list">List</div>
+  <div class="tab" data-tab="map">Mindmap</div>
+</div>
+
+<div id="view-list">
+  <div id="searchWrap"><input id="search" placeholder="Search name, company, notes..."></div>
+  <div id="groups"></div>
+</div>
+
+<div id="view-map" style="display:none;">
+  <div class="map-hint">Drag nodes to rearrange · tap a person to edit · tap Re-arrange to reset</div>
+  <div id="mapToolbar"><button id="rearrangeBtn">↻ Re-arrange</button></div>
+  <div id="map-wrap">
+    <div id="map-canvas">
+      <svg id="lines"></svg>
+    </div>
+  </div>
+</div>
+
+<button id="fab" aria-label="Add person">+</button>
+
+<div id="sheet-overlay"></div>
+<div id="sheet">
+  <h2 id="sheetTitle">Add Person</h2>
+  <label>Name</label>
+  <input id="f_name" placeholder="Jane Doe">
+
+  <div class="row2">
+    <div>
+      <label>Industry</label>
+      <input id="f_industry" list="industryList" placeholder="Fintech">
+      <datalist id="industryList"></datalist>
+    </div>
+    <div>
+      <label>Company / Role</label>
+      <input id="f_company" placeholder="PM, Stripe">
+    </div>
+  </div>
+
+  <label>Where met</label>
+  <input id="f_where" placeholder="Coffee, SF — Aug 2026">
+
+  <label>Opportunity / Notes</label>
+  <textarea id="f_opp" placeholder="What could you do together? Who could you connect them to?"></textarea>
+
+  <div class="btns">
+    <button id="cancelBtn">Cancel</button>
+    <button id="saveBtn">Save</button>
+  </div>
+</div>
+
+<script>
+const KEY = "connections_app_v1";
+const LAYOUT_KEY = "connections_app_layout_v1";
+let people = load();
+let editingId = null;
+let collapsedGroups = new Set(JSON.parse(localStorage.getItem(KEY+"_collapsed") || "[]"));
+let layout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}"); // id -> {x,y}
+let currentTab = "list";
+
+const PALETTE = ["#4F46E5","#7C3AED","#DB2777","#EA580C","#059669","#0891B2","#CA8A04","#DC2626","#4338CA","#0D9488"];
+
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(raw) return JSON.parse(raw); }
+  catch(e){}
+  return seed();
+}
+function seed(){
+  return [
+    { id: uid(), name:"Jane Doe", industry:"Fintech", company:"PM, Stripe", where:"Coffee, SF", opp:"Wants to meet more designers. Could intro to Priya.", date: today() },
+    { id: uid(), name:"Marcus Lee", industry:"Fintech", company:"Founder, PayFlow", where:"Conference", opp:"Building merchant tooling — overlaps with Jane's work.", date: today() },
+    { id: uid(), name:"Priya Shah", industry:"Design", company:"Freelance UI/UX", where:"Friend intro", opp:"Looking for fintech clients.", date: today() }
+  ];
+}
+function uid(){ return 'p'+Math.random().toString(36).slice(2,10); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(people)); }
+function saveCollapsed(){ localStorage.setItem(KEY+"_collapsed", JSON.stringify([...collapsedGroups])); }
+function saveLayout(){ localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); }
+
+function initials(name){
+  return (name||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||"").join("");
+}
+function colorFor(key){
+  let h = 0;
+  for(let i=0;i<key.length;i++) h = (h*31 + key.charCodeAt(i)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function groupedData(list){
+  const groups = {};
+  list.forEach(p=>{
+    const key = (p.industry || "Uncategorized").trim() || "Uncategorized";
+    if(!groups[key]) groups[key] = [];
+    groups[key].push(p);
+  });
+  return groups;
+}
+
+/* ---------------- LIST VIEW ---------------- */
+function renderList(){
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  const groupsEl = document.getElementById("groups");
+  groupsEl.innerHTML = "";
+
+  const filtered = people.filter(p=>{
+    if(!q) return true;
+    return [p.name,p.industry,p.company,p.opp,p.where].join(" ").toLowerCase().includes(q);
+  });
+
+  if(filtered.length===0){
+    groupsEl.innerHTML = '<div class="empty">No contacts yet. Tap + to add your first one.</div>';
+    updateIndustryList();
+    return;
+  }
+
+  const groups = groupedData(filtered);
+  const sortedKeys = Object.keys(groups).sort((a,b)=> groups[b].length - groups[a].length || a.localeCompare(b));
+
+  sortedKeys.forEach(key=>{
+    const color = colorFor(key);
+    const wrap = document.createElement("div");
+    wrap.className = "group";
+
+    const collapsed = collapsedGroups.has(key);
+    const gh = document.createElement("div");
+    gh.className = "group-header";
+    gh.style.background = color;
+    gh.innerHTML = `<span>${collapsed ? "▸" : "▾"} ${escapeHtml(key)}</span><span class="count">${groups[key].length}</span>`;
+    gh.addEventListener("click", ()=>{
+      if(collapsedGroups.has(key)) collapsedGroups.delete(key); else collapsedGroups.add(key);
+      saveCollapsed(); renderList();
+    });
+    wrap.appendChild(gh);
+
+    const body = document.createElement("div");
+    body.className = "group-body" + (collapsed ? " collapsed" : "");
+    groups[key].sort((a,b)=> a.name.localeCompare(b.name)).forEach(p=> body.appendChild(renderCard(p, color)));
+    wrap.appendChild(body);
+    groupsEl.appendChild(wrap);
+  });
+
+  updateIndustryList();
+}
+
+function renderCard(p, color){
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <div class="avatar" style="background:${color}">${initials(p.name)}</div>
+    <div class="body">
+      <div class="top">
+        <div>
+          <div class="name">${escapeHtml(p.name)}</div>
+          <div class="company">${escapeHtml(p.company || "")}</div>
+        </div>
+        <div class="actions">
+          <button class="edit" title="Edit">✎</button>
+          <button class="del" title="Delete">🗑</button>
+        </div>
+      </div>
+      ${p.opp ? `<div class="opp">${escapeHtml(p.opp)}</div>` : ""}
+      <div class="meta">${escapeHtml(p.where || "")}${p.where ? " · " : ""}${p.date || ""}</div>
+    </div>
+  `;
+  card.querySelector(".edit").addEventListener("click", ()=> openSheet(p));
+  card.querySelector(".del").addEventListener("click", ()=>{
+    if(confirm(`Remove ${p.name}?`)){
+      people = people.filter(x=>x.id!==p.id);
+      delete layout[p.id];
+      save(); saveLayout(); renderAll();
+    }
+  });
+  return card;
+}
+
+function updateIndustryList(){
+  const dl = document.getElementById("industryList");
+  const set = [...new Set(people.map(p=>p.industry).filter(Boolean))].sort();
+  dl.innerHTML = set.map(i=>`<option value="${escapeHtml(i)}">`).join("");
+}
+
+/* ---------------- MINDMAP VIEW ---------------- */
+function autoLayout(){
+  const canvas = document.getElementById("map-canvas");
+  const cx = 800, cy = 800;
+  layout["__center"] = { x: cx, y: cy };
+
+  const groups = groupedData(people);
+  const industries = Object.keys(groups);
+  const n = industries.length || 1;
+  const R1 = 260;
+
+  industries.forEach((ind, i)=>{
+    const angle = (2*Math.PI*i/n) - Math.PI/2;
+    const ix = cx + R1*Math.cos(angle);
+    const iy = cy + R1*Math.sin(angle);
+    layout["ind::"+ind] = { x: ix, y: iy };
+
+    const members = groups[ind];
+    const m = members.length;
+    const R2 = 150;
+    const spread = Math.min(Math.PI*0.9, 0.55*m);
+    members.forEach((p, j)=>{
+      const a2 = angle + (m===1 ? 0 : (j/(m-1) - 0.5) * spread);
+      const px = ix + R2*Math.cos(a2);
+      const py = iy + R2*Math.sin(a2);
+      layout[p.id] = { x: px, y: py };
+    });
+  });
+  saveLayout();
+}
+
+function renderMap(){
+  const canvas = document.getElementById("map-canvas");
+  canvas.querySelectorAll(".mnode").forEach(n=>n.remove());
+
+  if(!layout["__center"] || Object.keys(layout).length < 2) autoLayout();
+
+  const groups = groupedData(people);
+  const industries = Object.keys(groups);
+
+  // ensure every current node has a layout position (new additions)
+  let changed = false;
+  industries.forEach(ind=>{
+    if(!layout["ind::"+ind]){ layout["ind::"+ind] = { x: 800+Math.random()*200-100, y:800+Math.random()*200-100 }; changed = true; }
+  });
+  people.forEach(p=>{
+    if(!layout[p.id]){ layout[p.id] = { x: 800+Math.random()*300-150, y:800+Math.random()*300-150 }; changed = true; }
+  });
+  if(changed) saveLayout();
+
+  // center node
+  placeNode("__center", "Me", "center", "#111827", ()=>{});
+
+  industries.forEach(ind=>{
+    const color = colorFor(ind);
+    placeNode("ind::"+ind, ind, "industry", color, ()=>{});
+  });
+
+  people.forEach(p=>{
+    const color = colorFor(p.industry || "Uncategorized");
+    placeNode(p.id, p.name, "person", color, ()=> openSheet(p));
+  });
+
+  drawLines(industries);
+}
+
+function placeNode(id, label, kind, color, onClick){
+  const canvas = document.getElementById("map-canvas");
+  const pos = layout[id];
+  const el = document.createElement("div");
+  el.className = "mnode " + kind;
+  el.style.left = pos.x + "px";
+  el.style.top = pos.y + "px";
+  const circleSize = kind==="center" ? "" : "";
+  el.innerHTML = `<div class="circle" style="background:${kind==='center' ? '' : color}">${kind==='center' ? '' : initials(label)}</div><div class="label">${escapeHtml(label)}</div>`;
+  canvas.appendChild(el);
+  makeDraggable(el, id);
+  if(kind==="person"){
+    el.addEventListener("click", (e)=>{ if(!el.dataset.dragged) onClick(); });
+  }
+}
+
+function makeDraggable(el, id){
+  let startX, startY, origX, origY, dragging=false;
+  el.addEventListener("mousedown", (e)=>{
+    dragging = true; el.dataset.dragged = "";
+    startX = e.clientX; startY = e.clientY;
+    origX = layout[id].x; origY = layout[id].y;
+    e.preventDefault();
+  });
+  el.addEventListener("touchstart", (e)=>{
+    dragging = true; el.dataset.dragged = "";
+    const t = e.touches[0];
+    startX = t.clientX; startY = t.clientY;
+    origX = layout[id].x; origY = layout[id].y;
+  }, {passive:true});
+
+  function move(clientX, clientY){
+    if(!dragging) return;
+    const dx = clientX - startX, dy = clientY - startY;
+    if(Math.abs(dx)>4 || Math.abs(dy)>4) el.dataset.dragged = "1";
+    layout[id].x = Math.max(30, origX + dx);
+    layout[id].y = Math.max(30, origY + dy);
+    el.style.left = layout[id].x + "px";
+    el.style.top = layout[id].y + "px";
+    drawLinesQuick();
+  }
+  document.addEventListener("mousemove", (e)=> move(e.clientX, e.clientY));
+  document.addEventListener("touchmove", (e)=>{ const t=e.touches[0]; move(t.clientX, t.clientY); }, {passive:true});
+  document.addEventListener("mouseup", ()=>{ if(dragging){ dragging=false; saveLayout(); setTimeout(()=>{el.dataset.dragged="";},50);} });
+  document.addEventListener("touchend", ()=>{ if(dragging){ dragging=false; saveLayout(); setTimeout(()=>{el.dataset.dragged="";},50);} });
+}
+
+let lastIndustries = [];
+function drawLines(industries){
+  lastIndustries = industries;
+  drawLinesQuick();
+}
+function drawLinesQuick(){
+  const svg = document.getElementById("lines");
+  svg.innerHTML = "";
+  const c = layout["__center"];
+  lastIndustries.forEach(ind=>{
+    const ipos = layout["ind::"+ind];
+    addLine(c.x, c.y, ipos.x, ipos.y, colorFor(ind), 3);
+  });
+  people.forEach(p=>{
+    const ipos = layout["ind::"+(p.industry || "Uncategorized")];
+    const ppos = layout[p.id];
+    if(ipos && ppos) addLine(ipos.x, ipos.y, ppos.x, ppos.y, "#CBD5E1", 2);
+  });
+}
+function addLine(x1,y1,x2,y2,color,w){
+  const svg = document.getElementById("lines");
+  const line = document.createElementNS("http://www.w3.org/2000/svg","line");
+  line.setAttribute("x1",x1); line.setAttribute("y1",y1);
+  line.setAttribute("x2",x2); line.setAttribute("y2",y2);
+  line.setAttribute("stroke", color); line.setAttribute("stroke-width", w);
+  line.setAttribute("stroke-linecap","round");
+  svg.appendChild(line);
+}
+
+document.getElementById("rearrangeBtn").addEventListener("click", ()=>{
+  autoLayout(); renderMap();
+});
+
+/* ---------------- SHEET (shared add/edit) ---------------- */
+function openSheet(p){
+  editingId = p ? p.id : null;
+  document.getElementById("sheetTitle").innerText = p ? "Edit Person" : "Add Person";
+  document.getElementById("f_name").value = p ? p.name : "";
+  document.getElementById("f_industry").value = p ? p.industry : "";
+  document.getElementById("f_company").value = p ? p.company : "";
+  document.getElementById("f_where").value = p ? p.where : "";
+  document.getElementById("f_opp").value = p ? p.opp : "";
+  document.getElementById("sheet-overlay").classList.add("show");
+  document.getElementById("sheet").classList.add("show");
+  setTimeout(()=>document.getElementById("f_name").focus(), 100);
+}
+function closeSheet(){
+  document.getElementById("sheet-overlay").classList.remove("show");
+  document.getElementById("sheet").classList.remove("show");
+  editingId = null;
+}
+
+document.getElementById("fab").addEventListener("click", ()=> openSheet(null));
+document.getElementById("cancelBtn").addEventListener("click", closeSheet);
+document.getElementById("sheet-overlay").addEventListener("click", closeSheet);
+
+document.getElementById("saveBtn").addEventListener("click", ()=>{
+  const name = document.getElementById("f_name").value.trim();
+  if(!name){ alert("Name is required"); return; }
+  const rec = {
+    name,
+    industry: document.getElementById("f_industry").value.trim(),
+    company: document.getElementById("f_company").value.trim(),
+    where: document.getElementById("f_where").value.trim(),
+    opp: document.getElementById("f_opp").value.trim(),
+  };
+  if(editingId){
+    const idx = people.findIndex(x=>x.id===editingId);
+    people[idx] = { ...people[idx], ...rec };
+  } else {
+    people.push({ id: uid(), date: today(), ...rec });
+  }
+  save(); closeSheet(); renderAll();
+});
+
+document.getElementById("search").addEventListener("input", renderList);
+
+/* ---------------- TABS ---------------- */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    currentTab = t.dataset.tab;
+    document.getElementById("view-list").style.display = currentTab==="list" ? "block" : "none";
+    document.getElementById("view-map").style.display = currentTab==="map" ? "block" : "none";
+    if(currentTab==="map") renderMap();
+  });
+});
+
+function renderAll(){
+  renderList();
+  if(currentTab==="map") renderMap();
+}
+renderAll();
+</script>
+</body>
+</html>
